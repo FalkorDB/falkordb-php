@@ -68,6 +68,27 @@ final class CommandBuilder
     }
 
     /**
+     * Canonical GRAPH.MEMORY USAGE field order used by FalkorDB.
+     *
+     * edge-rs currently replies with RESP simple strings for these names.
+     * phpredis maps every simple string to boolean `true`, so the client must
+     * restore names from this fixed layout when keys are missing.
+     *
+     * @var list<string>
+     */
+    private const MEMORY_USAGE_FIELDS = [
+        'total_graph_sz_mb',
+        'label_matrices_sz_mb',
+        'relation_matrices_sz_mb',
+        'amortized_node_block_sz_mb',
+        'amortized_node_attributes_by_label_sz_mb',
+        'amortized_unlabeled_nodes_attributes_sz_mb',
+        'amortized_edge_block_sz_mb',
+        'amortized_edge_attributes_by_type_sz_mb',
+        'indices_sz_mb',
+    ];
+
+    /**
      * @return array<int, string>
      */
     public static function memoryUsageArguments(?int $samples = null): array
@@ -77,6 +98,49 @@ final class CommandBuilder
             $args[] = (string) $samples;
         }
         return $args;
+    }
+
+    /**
+     * Normalize GRAPH.MEMORY USAGE replies from edge-c and edge-rs.
+     *
+     * Both engines return a flat `[field, value, ...]` list. edge-c uses bulk
+     * strings for field names (preserved by phpredis). edge-rs uses simple
+     * strings, which phpredis collapses to `true`. When a field slot is not a
+     * usable string, fall back to the canonical field name for that position.
+     *
+     * @param array<int|string, mixed> $reply
+     * @return array<int, mixed>
+     */
+    public static function parseMemoryUsageReply(array $reply): array
+    {
+        $items = array_values($reply);
+        $count = count($items);
+        if ($count === 0) {
+            return [];
+        }
+
+        $normalized = [];
+        $pairIndex = 0;
+
+        for ($i = 0; $i + 1 < $count; $i += 2) {
+            $field = $items[$i];
+            $value = $items[$i + 1];
+
+            if (is_string($field) && $field !== '') {
+                $normalized[] = $field;
+            } else {
+                $normalized[] = self::MEMORY_USAGE_FIELDS[$pairIndex] ?? ('field_' . $pairIndex);
+            }
+
+            $normalized[] = $value;
+            $pairIndex++;
+        }
+
+        if (($count % 2) === 1) {
+            $normalized[] = $items[$count - 1];
+        }
+
+        return $normalized;
     }
 
     /**

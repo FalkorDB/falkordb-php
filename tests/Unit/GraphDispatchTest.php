@@ -39,13 +39,46 @@ final class GraphDispatchTest extends TestCase
 
     public function testMemoryAndConstraintCommandsHaveCorrectOrdering(): void
     {
+        $edgeRsMemoryReply = [
+            true, 0,
+            true, 0,
+            true, 0,
+            true, 0,
+            true, ['Person', 0],
+            true, 0,
+            true, 0,
+            true, ['KNOWS', 0],
+            true, 0,
+        ];
+
+        $call = 0;
         $adapter = new RecordingConnectionAdapter(
             graphResponder: static fn (): array => [['ok: 1']],
-            globalResponder: static fn (): array => ['OK']
+            globalResponder: static function () use (&$call, $edgeRsMemoryReply): mixed {
+                $call++;
+                if ($call === 1) {
+                    return $edgeRsMemoryReply;
+                }
+
+                return 'OK';
+            }
         );
         $graph = new Graph($adapter, 'social');
 
-        $graph->memoryUsage(10);
+        self::assertSame(
+            [
+                'total_graph_sz_mb', 0,
+                'label_matrices_sz_mb', 0,
+                'relation_matrices_sz_mb', 0,
+                'amortized_node_block_sz_mb', 0,
+                'amortized_node_attributes_by_label_sz_mb', ['Person', 0],
+                'amortized_unlabeled_nodes_attributes_sz_mb', 0,
+                'amortized_edge_block_sz_mb', 0,
+                'amortized_edge_attributes_by_type_sz_mb', ['KNOWS', 0],
+                'indices_sz_mb', 0,
+            ],
+            $graph->memoryUsage(10)
+        );
         $graph->constraintCreate(ConstraintType::UNIQUE, EntityType::NODE, 'Person', 'id');
         $graph->constraintDrop(ConstraintType::UNIQUE, EntityType::NODE, 'Person', 'id');
 

@@ -142,6 +142,12 @@ final class Graph
     }
 
     /**
+     * Report graph memory usage (`GRAPH.MEMORY USAGE`).
+     *
+     * Returns a flat `[field, value, ...]` list compatible with both edge-c
+     * (bulk-string field names) and edge-rs (simple-string field names that
+     * phpredis decodes as boolean `true`).
+     *
      * @return array<int, mixed>
      */
     public function memoryUsage(?int $samples = null): array
@@ -156,7 +162,11 @@ final class Graph
             $this->name
         );
 
-        return is_array($reply) ? $reply : [];
+        if (!is_array($reply)) {
+            return [];
+        }
+
+        return CommandBuilder::parseMemoryUsageReply($reply);
     }
 
     /**
