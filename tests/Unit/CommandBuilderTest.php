@@ -73,4 +73,36 @@ final class CommandBuilderTest extends TestCase
             ])
         );
     }
+
+    public function testParsesMemoryUsageReplyForEdgeCAndEdgeRs(): void
+    {
+        $edgeC = [
+            'total_graph_sz_mb', 1,
+            'label_matrices_sz_mb', 2,
+            'relation_matrices_sz_mb', 3,
+            'amortized_node_block_sz_mb', 4,
+            'amortized_node_attributes_by_label_sz_mb', ['Person', 5],
+            'amortized_unlabeled_nodes_attributes_sz_mb', 6,
+            'amortized_edge_block_sz_mb', 7,
+            'amortized_edge_attributes_by_type_sz_mb', ['KNOWS', 8],
+            'indices_sz_mb', 9,
+        ];
+
+        // edge-rs simple-string field names become boolean true under phpredis.
+        $edgeRs = [
+            true, 1,
+            true, 2,
+            true, 3,
+            true, 4,
+            true, ['Person', 5],
+            true, 6,
+            true, 7,
+            true, ['KNOWS', 8],
+            true, 9,
+        ];
+
+        self::assertSame($edgeC, CommandBuilder::parseMemoryUsageReply($edgeC));
+        self::assertSame($edgeC, CommandBuilder::parseMemoryUsageReply($edgeRs));
+        self::assertSame([], CommandBuilder::parseMemoryUsageReply([]));
+    }
 }
